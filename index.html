@@ -221,6 +221,10 @@
 const CONFIG = {
   serviceUrl: "https://arcgis.dvrpc.org/portal/rest/services/demographics/forecast_2050_mcd_v2/FeatureServer/0",
   countyFipsPrefix: "42091",        // Montgomery County, PA — MCD GEOIDs start with this
+  // ---- year columns: DVRPC uses pop20..pop50 / emp20..emp50 (## = 2-digit year) ----
+  yearColumns: [2020,2025,2030,2035,2040,2045,2050],
+  popPattern: "pop##",              // use "pop####" if columns were pop2020-style
+  empPattern: "emp##",
   // ---- optional manual overrides (leave null to auto-detect) ----
   muniNameField: null,              // e.g. "MUN_NAME"
   geoidField: null,                 // e.g. "GEOID_10"
@@ -298,8 +302,8 @@ async function goLive(){
 
   const det = detectFromAttrs(feats[0].attributes);
   DET = det;
-  if(!det.years.length) throw new Error("No population/employment year fields detected (expected fields like POP_2050 / EMP_2050).");
-  if(!det.muni) throw new Error("Couldn't identify a municipality-name field — set CONFIG.muniNameField.");
+  if(!det.years.length) throw new Error("Connected fine, but couldn't match year columns automatically. Fields on this layer: "+Object.keys(feats[0].attributes).join(", "));
+  if(!det.muni) throw new Error("Couldn't identify a municipality-name field. Fields: "+Object.keys(feats[0].attributes).join(", "));
 
   // filter to Montgomery County, client-side
   const keep = feats.filter(f=>inMontco(f.attributes, det));
@@ -330,14 +334,36 @@ async function goLive(){
 /* Detect field roles from a sample record's attribute keys + values. */
 function detectFromAttrs(a){
   const keys=Object.keys(a);
-  const yearRe=/(20(?:1[5-9]|[2-4]\d|50))/;          // 2015–2050
-  const popByYear={}, empByYear={};
-  keys.forEach(k=>{
-    const y=(k.match(yearRe)||[])[1]; if(!y) return;
-    if(/pop/i.test(k)) { if(!popByYear[y]) popByYear[y]=k; }
-    else if(/emp|job/i.test(k)) { if(!empByYear[y]) empByYear[y]=k; }
-  });
-  const years=Object.keys(popByYear).filter(y=>empByYear[y]).map(Number).sort((x,z)=>x-z).map(String);
+  let popByYear={}, empByYear={}, years=[];
+
+  // 1) explicit pattern from CONFIG (pop##/emp##), resolved case-insensitively
+  if(CONFIG.popPattern && CONFIG.empPattern && CONFIG.yearColumns){
+    const lc={}; keys.forEach(k=>lc[k.toLowerCase()]=k);
+    const fill=(pat,y)=>pat.replace("####",String(y)).replace("##",String(y).slice(-2)).toLowerCase();
+    CONFIG.yearColumns.forEach(y=>{
+      const pk=lc[fill(CONFIG.popPattern,y)], ek=lc[fill(CONFIG.empPattern,y)];
+      if(pk) popByYear[String(y)]=pk;
+      if(ek) empByYear[String(y)]=ek;
+    });
+    years=Object.keys(popByYear).filter(y=>empByYear[y]).map(Number).sort((x,z)=>x-z).map(String);
+  }
+
+  // 2) fallback: auto-detect any pop/emp field carrying a 4- or 2-digit year
+  if(!years.length){
+    const yearOf=k=>{
+      let m=k.match(/(20(?:1[5-9]|[2-4]\d|50))/); if(m) return m[1];
+      m=k.match(/(?:^|[^0-9])((?:1[5-9]|[2-4]\d|50))(?:[^0-9]|$)/); if(m) return "20"+m[1];
+      return null;
+    };
+    keys.forEach(k=>{
+      if(!/pop|emp|job/i.test(k)) return;
+      const y=yearOf(k); if(!y) return;
+      if(/pop/i.test(k)){ if(!popByYear[y]) popByYear[y]=k; }
+      else { if(!empByYear[y]) empByYear[y]=k; }
+    });
+    years=Object.keys(popByYear).filter(y=>empByYear[y]).map(Number).sort((x,z)=>x-z).map(String);
+  }
+
   const isName=k=> typeof a[k]==="string" && /[a-z]/i.test(a[k]) && !/^\d+$/.test(String(a[k]).trim());
   const muni = CONFIG.muniNameField
     || keys.find(k=>/(mun.*name|name.*mun|^mcd|municipal|geog.*name|^name$)/i.test(k) && isName(k))
@@ -345,7 +371,7 @@ function detectFromAttrs(a){
     || keys.find(isName);
   const geoid = CONFIG.geoidField || keys.find(k=>/geoid/i.test(k)) || null;
   const county = CONFIG.countyNameField || keys.find(k=>/co_?name|county/i.test(k) && typeof a[k]==="string") || null;
-  return {muni,geoid,county,popByYear,empByYear,years};
+  return {muni,geoid,county,popByYear,empByYear,years,allFields:keys};
 }
 
 /* Is this record in Montgomery County? GEOID prefix first, then county name. */
