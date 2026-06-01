@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montgomery County — Population &amp; Employment Forecast Lookup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Noto+Serif:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+  /* ============================================================
+     CONFIG IS IN THE <script> BLOCK AT THE BOTTOM — search "CONFIG"
+     ============================================================ */
+  :root{
+    /* Montgomery County brand palette */
+    --cobalt:#03425c; --marigold:#fab223; --frost:#a9dcd6;
+    --evergreen:#223f33; --gray:#999999; --linen:#f4e3cf;
+    /* roles */
+    --paper:#f7efe1; --panel:#ffffff; --ink:#0f2c3b; --ink-soft:#5a6b73;
+    --line:#e7dcc6; --line-soft:#f0e8d8;
+    --pop:#03425c;   /* population series — Cobalt */
+    --emp:#fab223;   /* employment series — Marigold */
+    --demo:#9a6b0f; --demo-bg:#fbeecd;
+    --ok:#223f33; --err:#8a3b2e; --up:#223f33; --down:#6f7378;
+    --shadow:0 1px 2px rgba(3,66,92,.07),0 10px 30px rgba(3,66,92,.09);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"Montserrat",system-ui,sans-serif; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(rgba(25,34,47,.025) 1px,transparent 1px);
+    background-size:22px 22px;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:28px 22px 64px}
+  .tag{font-family:"Montserrat",sans-serif;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--cobalt)}
+
+  header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;
+    border-bottom:3px solid var(--cobalt);padding-bottom:16px;margin-bottom:0}
+  h1{font-family:"Montserrat",sans-serif;font-weight:800;color:var(--cobalt);font-size:clamp(27px,4.2vw,42px);line-height:1.02;margin:.14em 0 .14em;letter-spacing:-.018em}
+  .sub{color:var(--ink-soft);font-size:14px;max-width:52ch}
+  .modepill{font-family:"Montserrat",monospace;font-size:11px;letter-spacing:.12em;font-weight:600;
+    padding:6px 11px;border-radius:999px;white-space:nowrap;border:1px solid}
+  .modepill.demo{color:var(--demo);background:var(--demo-bg);border-color:#e7cf9b}
+  .modepill.live{color:#fff;background:var(--ok);border-color:var(--ok)}
+
+  /* demo / status banners */
+  .banner{margin-top:18px;border-radius:12px;padding:13px 16px;font-size:13.5px;display:flex;gap:12px;align-items:flex-start}
+  .banner.demo{background:var(--demo-bg);border:1px solid #ead9af;color:#7a560f}
+  .banner.err{background:#fbeae7;border:1px solid #f0c7bf;color:#7e2a20}
+  .banner b{font-weight:600}
+  .banner .lnk{color:inherit;text-decoration:underline;cursor:pointer;background:none;border:none;font:inherit;padding:0}
+  .howto{margin-top:10px;font-size:12.5px;background:rgba(255,255,255,.5);border-radius:8px;padding:10px 12px;display:none}
+  .howto.open{display:block}
+  .howto code{font-family:"Montserrat",monospace;background:rgba(25,34,47,.06);padding:1px 5px;border-radius:4px;font-size:11.5px}
+  .howto ol{margin:.4em 0 0;padding-left:1.2em} .howto li{margin:.25em 0}
+
+  /* controls */
+  .controls{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+  .controls label{display:block;font-size:12px;font-weight:600;letter-spacing:.02em;margin-bottom:6px;color:var(--ink-soft)}
+  .selectrow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .field{flex:1;min-width:240px}
+  input[type=text],select{width:100%;font:inherit;font-size:15px;color:var(--ink);background:#fff;
+    border:1px solid var(--line);border-radius:9px;padding:11px 12px;appearance:none}
+  select{cursor:pointer;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2356606f' stroke-width='2.5'><path d='M6 9l6 6 6-6'/></svg>");
+    background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+  input:focus,select:focus{outline:2px solid var(--pop);outline-offset:1px;border-color:var(--pop)}
+  .status{margin-top:11px;font-size:12px;color:var(--ink-soft);font-family:"Montserrat",monospace;display:flex;gap:8px;align-items:center}
+  .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ink-soft)}
+  .dot.ok{background:var(--ok)} .dot.err{background:var(--err)} .dot.demo{background:var(--demo)}
+
+  /* report */
+  #report{margin-top:26px;opacity:0;transform:translateY(8px);transition:opacity .45s ease,transform .45s ease}
+  #report.show{opacity:1;transform:none}
+  .placename{font-family:"Noto Serif",serif;color:var(--cobalt);font-size:clamp(22px,3vw,30px);font-weight:700;letter-spacing:-.01em}
+  .placemeta{font-size:12.5px;color:var(--ink-soft);margin-top:2px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px 16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .card .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);font-weight:600}
+  .card .v{font-family:"Montserrat",sans-serif;font-size:25px;font-weight:700;margin-top:7px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--cobalt)}
+  .card .d{font-size:12.5px;margin-top:3px;font-weight:600}
+  .card .accentbar{position:absolute;left:0;top:0;bottom:0;width:4px}
+  .up{color:var(--up)} .down{color:var(--down)}
+
+  .panelbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px;margin-top:14px}
+  .panelbox h3{margin:0 0 2px;font-family:"Noto Serif",serif;color:var(--cobalt);font-weight:700;font-size:18px}
+  .panelbox .cap{font-size:12px;color:var(--ink-soft);margin-bottom:10px}
+  .legend{display:flex;gap:16px;font-size:12.5px;margin:2px 0 6px}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .swatch{width:13px;height:13px;border-radius:3px;display:inline-block}
+  .chartwrap{position:relative;width:100%;overflow:hidden}
+  svg.chart{width:100%;height:auto;display:block}
+  .tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:11.5px;padding:6px 9px;border-radius:7px;
+    font-family:"Montserrat",monospace;opacity:0;transform:translate(-50%,-115%);transition:opacity .12s;white-space:nowrap;z-index:5}
+  .tip .tpop{color:var(--frost)} .tip .temp{color:var(--marigold)}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:4px}
+  th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line-soft)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);border-bottom:1.5px solid var(--line)}
+  tbody td{font-family:"Montserrat",sans-serif;font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:rgba(3,66,92,.05)}
+  tfoot td{font-weight:600;border-top:1.5px solid var(--line);border-bottom:none}
+  .watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
+    font-family:"Montserrat",sans-serif;font-weight:900;font-size:66px;color:rgba(250,178,35,.20);letter-spacing:.12em;transform:rotate(-14deg)}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  button.btn{font:inherit;font-size:13px;font-weight:600;cursor:pointer;border-radius:9px;padding:10px 15px;border:1px solid var(--cobalt);
+    background:var(--cobalt);color:#fff}
+  button.btn.ghost{background:transparent;color:var(--cobalt)}
+  button.btn:hover{opacity:.9}
+  .empty{color:var(--ink-soft);font-size:14px;padding:40px 6px;text-align:center}
+  .status,.placemeta,th{font-variant-numeric:tabular-nums}
+
+  footer{margin-top:30px;font-size:12px;color:var(--ink-soft);border-top:1px solid var(--line);padding-top:14px;line-height:1.6}
+  footer a{color:var(--pop)}
+  @media print{ body{background:#fff} .controls,.actions,.modepill,header.top .sub{display:none!important} .panelbox,.card{box-shadow:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <div class="tag">Montgomery County Planning &middot; Forecast Portal</div>
+      <h1>Population &amp; Employment<br>Forecast Lookup</h1>
+      <div class="sub">Select a Montgomery County municipality to view DVRPC's adopted 2050 forecasts — five-year increments, 2020&ndash;2050, with change since 2020.</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-family:'Montserrat',sans-serif;font-weight:800;color:var(--cobalt);font-size:13px;letter-spacing:.06em;line-height:1.05">MONTGOMERY COUNTY<br><span style="font-weight:600;font-size:10px;letter-spacing:.22em;color:var(--ink-soft)">PENNSYLVANIA</span></div>
+      <div class="modepill demo" id="modePill" style="margin-top:10px">DEMO MODE</div>
+    </div>
+  </header>
+
+  <!-- banners -->
+  <div class="banner demo" id="demoBanner">
+    <div>
+      <b>Demo mode.</b> The figures below are <b>illustrative placeholders</b> for layout review — <b>not</b> DVRPC's adopted forecasts. Point the tool at the live DVRPC municipal forecast layer to load real numbers.
+      <button class="lnk" id="howtoToggle">How to connect the live DVRPC layer ▸</button>
+      <div class="howto" id="howto">
+        <ol>
+          <li>Open the dataset page: <code>catalog.dvrpc.org/dataset/municipal-population-and-employment-forecast-2050-v2-0</code> and find its ArcGIS / GeoService resource, or the matching item on <code>arcgis.dvrpc.org</code>.</li>
+          <li>Copy the <b>FeatureServer layer URL</b> (ends in <code>/FeatureServer/0</code>).</li>
+          <li>In this file's <code>&lt;script&gt;</code>, set <code>CONFIG.serviceUrl</code> to that URL and reload. Fields are auto-detected; override them in <code>CONFIG</code> only if detection misses.</li>
+          <li>If DVRPC's layer isn't shared publicly at the item level, request public sharing (or the URL) from <code>gis@dvrpc.org</code> — as a member county that's a reasonable ask.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+  <div class="banner err" id="errBanner" style="display:none"></div>
+
+  <!-- controls -->
+  <div class="controls">
+    <div class="selectrow">
+      <div class="field">
+        <label for="filter">Find municipality</label>
+        <input type="text" id="filter" placeholder="Type to filter… e.g. Lower Merion" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="muni">Municipality</label>
+        <select id="muni"><option value="">Loading…</option></select>
+      </div>
+    </div>
+    <div class="status"><span class="dot demo" id="statusDot"></span><span id="statusText">Starting in demo mode…</span></div>
+  </div>
+
+  <!-- report -->
+  <div id="report">
+    <div class="empty" id="emptyState">Choose a municipality above to generate its forecast report.</div>
+    <div id="reportBody" style="display:none">
+      <div>
+        <div class="placename" id="rName">—</div>
+        <div class="placemeta" id="rMeta">—</div>
+      </div>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="panelbox">
+        <h3>Forecast trajectory, 2020&ndash;2050</h3>
+        <div class="cap">Population (left axis) and employment (right axis), five-year increments.</div>
+        <div class="legend">
+          <span><i class="swatch" style="background:var(--pop)"></i> Population</span>
+          <span><i class="swatch" style="background:var(--emp)"></i> Employment</span>
+        </div>
+        <div class="chartwrap" id="chartWrap"></div>
+      </div>
+
+      <div class="panelbox">
+        <h3>Forecast detail</h3>
+        <div class="cap" id="tableCap">Adopted DVRPC 2050 v2.0 forecast.</div>
+        <table id="dataTable"></table>
+        <div class="actions">
+          <button class="btn" id="csvBtn">Download CSV</button>
+          <button class="btn ghost" id="printBtn">Print / Save PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Forecast source: Delaware Valley Regional Planning Commission (DVRPC), Adopted 2050 v2.0 Population &amp; Employment Forecasts (DVRPC Board, Oct 24 2024).
+    This tool references DVRPC's published data; DVRPC remains the authoritative source. Built as a modernization prototype for the Montgomery County planning data portal.
+    <span id="srcLine"></span>
+  </footer>
+</div>
+
+<script>
+/* =================================================================
+   CONFIG  — the only thing you normally need to change
+   =================================================================
+   To go LIVE: paste DVRPC's municipal forecast FeatureServer LAYER url
+   below (it ends in /FeatureServer/0) and reload. Leave it null to run
+   in clearly-labeled demo mode.
+
+   Field names are AUTO-DETECTED from the layer (any POP/EMP field that
+   contains a 4-digit year is picked up, plus the municipality-name and
+   county/GEOID fields). Only set the overrides if detection misses.
+*/
+const CONFIG = {
+  serviceUrl: "https://arcgis.dvrpc.org/portal/rest/services/demographics/forecast_2050_mcd_v2/FeatureServer/0",
+  countyFipsPrefix: "42091",        // Montgomery County, PA — MCD GEOIDs start with this
+  // ---- optional manual overrides (leave null to auto-detect) ----
+  muniNameField: null,              // e.g. "MUN_NAME"
+  geoidField: null,                 // e.g. "GEOID_10"
+  countyNameField: null,            // e.g. "CO_NAME"  (used if no GEOID field found)
+  countyNameValue: "Montgomery"
+};
+
+/* ---- demo data: REAL municipality names, PLACEHOLDER numbers ---- */
+const YEARS = [2020,2025,2030,2035,2040,2045,2050];
+const DEMO = {
+  "Lower Merion Township": {pop:[63600,64500,65300,65900,66300,66600,66800], emp:[44200,45100,46000,46700,47200,47600,47900]},
+  "Abington Township":     {pop:[58500,59100,59700,60100,60400,60600,60800], emp:[27800,28300,28800,29200,29500,29700,29900]},
+  "Cheltenham Township":   {pop:[37000,37400,37700,38000,38200,38300,38400], emp:[15900,16100,16400,16600,16800,16900,17000]},
+  "Upper Merion Township": {pop:[31800,33000,34100,35000,35800,36400,36900], emp:[58000,60500,62800,64700,66200,67400,68300]},
+  "Norristown Borough":    {pop:[35700,36200,36700,37100,37400,37600,37800], emp:[14200,14500,14800,15000,15200,15300,15400]},
+  "Pottstown Borough":     {pop:[23200,23500,23800,24000,24100,24200,24300], emp:[10800,10950,11100,11250,11350,11400,11450]},
+  "Horsham Township":      {pop:[26100,26800,27400,27900,28300,28600,28800], emp:[31200,32300,33300,34100,34700,35200,35600]},
+  "Montgomery Township":   {pop:[25400,26100,26700,27200,27600,27900,28100], emp:[22600,23400,24100,24700,25200,25500,25800]},
+  "Lansdale Borough":      {pop:[16800,17100,17400,17600,17800,17900,18000], emp:[ 9800, 9950,10100,10250,10350,10420,10470]},
+  "Upper Dublin Township": {pop:[26300,26700,27000,27300,27500,27600,27700], emp:[16400,16700,17000,17200,17400,17500,17600]},
+  "Whitpain Township":     {pop:[19200,19500,19800,20000,20200,20300,20400], emp:[18900,19400,19900,20300,20600,20800,21000]},
+  "Plymouth Township":     {pop:[17700,18100,18500,18800,19000,19200,19300], emp:[27300,28200,29000,29700,30200,30600,30900]}
+};
+
+/* ----------------------------- state ----------------------------- */
+let MODE = "demo";              // "demo" | "live"
+let RECORDS = {};               // name -> {pop:[], emp:[], years:[], geoid}
+let DET = {muni:null, geoid:null, county:null, popByYear:{}, empByYear:{}, years:[]};
+
+const $ = s => document.querySelector(s);
+const fmt = n => n==null||isNaN(n) ? "—" : Math.round(n).toLocaleString("en-US");
+const pct = (a,b)=> b===0?null:((a-b)/b*100);
+
+/* ----------------------------- init ----------------------------- */
+init();
+async function init(){
+  $("#howtoToggle").onclick = ()=>$("#howto").classList.toggle("open");
+  $("#filter").addEventListener("input", applyFilter);
+  $("#muni").addEventListener("change", e=>renderPlace(e.target.value));
+  $("#csvBtn").onclick = downloadCSV;
+  $("#printBtn").onclick = ()=>window.print();
+
+  if(CONFIG.serviceUrl){
+    try{ await goLive(); return; }
+    catch(err){ showError(err); }   // fall back to demo on any failure
+  }
+  loadDemo();
+}
+
+/* ----------------------------- demo ----------------------------- */
+function loadDemo(){
+  MODE="demo";
+  RECORDS={};
+  Object.keys(DEMO).sort().forEach(name=>{
+    RECORDS[name]={pop:DEMO[name].pop.slice(), emp:DEMO[name].emp.slice(), years:YEARS.slice(), geoid:null};
+  });
+  $("#modePill").className="modepill demo"; $("#modePill").textContent="DEMO MODE";
+  $("#demoBanner").style.display="flex";
+  setStatus("demo", `Demo mode · ${Object.keys(RECORDS).length} sample municipalities · placeholder figures`);
+  populateSelect();
+  $("#srcLine").innerHTML = " &middot; Demo build (sample figures).";
+}
+
+/* ----------------------------- live ----------------------------- */
+async function goLive(){
+  setStatus("", "Connecting to DVRPC layer…");
+  const base = CONFIG.serviceUrl.replace(/\/+$/,"").replace(/\/query.*$/i,"");
+  // Pull the whole layer (no geometry) and figure everything out from the records.
+  // where=1=1 avoids any field-name / numeric-vs-text WHERE-clause pitfalls.
+  const url = `${base}/query?where=1%3D1&outFields=*&returnGeometry=false&f=json&resultRecordCount=2000`;
+  const data = await getJSON(url);
+  if(data.error) throw new Error(data.error.message||"Query error");
+  const feats = data.features||[];
+  if(!feats.length) throw new Error("Query returned 0 records.");
+
+  const det = detectFromAttrs(feats[0].attributes);
+  DET = det;
+  if(!det.years.length) throw new Error("No population/employment year fields detected (expected fields like POP_2050 / EMP_2050).");
+  if(!det.muni) throw new Error("Couldn't identify a municipality-name field — set CONFIG.muniNameField.");
+
+  // filter to Montgomery County, client-side
+  const keep = feats.filter(f=>inMontco(f.attributes, det));
+  const use = keep.length ? keep : feats;          // if filter found nothing, show all (and say so)
+
+  RECORDS={};
+  use.forEach(f=>{
+    const a=f.attributes;
+    const name=String(a[det.muni]??"").trim(); if(!name) return;
+    RECORDS[name]={
+      years:det.years.slice(),
+      pop:det.years.map(y=>num(a[det.popByYear[y]])),
+      emp:det.years.map(y=>num(a[det.empByYear[y]])),
+      geoid:det.geoid?a[det.geoid]:null
+    };
+  });
+
+  MODE="live";
+  $("#modePill").className="modepill live"; $("#modePill").textContent="LIVE · DVRPC";
+  $("#demoBanner").style.display="none"; $("#errBanner").style.display="none";
+  const yrs=det.years, n=Object.keys(RECORDS).length;
+  const scope = keep.length ? `${n} Montgomery County municipalities` : `${n} municipalities (county filter found no match — showing all)`;
+  setStatus("ok", `Connected · ${scope} · pop/emp ${yrs[0]}–${yrs[yrs.length-1]} · fields “${det.popByYear[yrs[yrs.length-1]]}”, “${det.muni}”`);
+  populateSelect();
+  $("#srcLine").innerHTML = ` &middot; Live from <code>${base}/0</code>`;
+}
+
+/* Detect field roles from a sample record's attribute keys + values. */
+function detectFromAttrs(a){
+  const keys=Object.keys(a);
+  const yearRe=/(20(?:1[5-9]|[2-4]\d|50))/;          // 2015–2050
+  const popByYear={}, empByYear={};
+  keys.forEach(k=>{
+    const y=(k.match(yearRe)||[])[1]; if(!y) return;
+    if(/pop/i.test(k)) { if(!popByYear[y]) popByYear[y]=k; }
+    else if(/emp|job/i.test(k)) { if(!empByYear[y]) empByYear[y]=k; }
+  });
+  const years=Object.keys(popByYear).filter(y=>empByYear[y]).map(Number).sort((x,z)=>x-z).map(String);
+  const isName=k=> typeof a[k]==="string" && /[a-z]/i.test(a[k]) && !/^\d+$/.test(String(a[k]).trim());
+  const muni = CONFIG.muniNameField
+    || keys.find(k=>/(mun.*name|name.*mun|^mcd|municipal|geog.*name|^name$)/i.test(k) && isName(k))
+    || keys.find(k=>/name|label/i.test(k) && !/co_?name|county/i.test(k) && isName(k))
+    || keys.find(isName);
+  const geoid = CONFIG.geoidField || keys.find(k=>/geoid/i.test(k)) || null;
+  const county = CONFIG.countyNameField || keys.find(k=>/co_?name|county/i.test(k) && typeof a[k]==="string") || null;
+  return {muni,geoid,county,popByYear,empByYear,years};
+}
+
+/* Is this record in Montgomery County? GEOID prefix first, then county name. */
+function inMontco(a, det){
+  if(det.geoid && a[det.geoid]!=null) return String(a[det.geoid]).startsWith(CONFIG.countyFipsPrefix);
+  if(det.county && a[det.county]!=null) return String(a[det.county]).toUpperCase().startsWith(CONFIG.countyNameValue.toUpperCase());
+  return true;  // no county field available — keep everything
+}
+
+/* --------------------------- UI helpers --------------------------- */
+function populateSelect(){
+  const names=Object.keys(RECORDS).sort();
+  const sel=$("#muni");
+  sel.innerHTML = `<option value="">— Select municipality (${names.length}) —</option>` +
+    names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+}
+function applyFilter(){
+  const q=$("#filter").value.toLowerCase().trim();
+  const names=Object.keys(RECORDS).sort().filter(n=>n.toLowerCase().includes(q));
+  const sel=$("#muni"), cur=sel.value;
+  sel.innerHTML = `<option value="">— ${names.length} match${names.length===1?"":"es"} —</option>` +
+    names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  if(names.includes(cur)) sel.value=cur;
+}
+function setStatus(kind,msg){ $("#statusDot").className="dot "+(kind||""); $("#statusText").textContent=msg; }
+function showError(err){
+  const b=$("#errBanner"); b.style.display="flex";
+  b.innerHTML=`<div><b>Couldn't load the live DVRPC layer.</b> ${esc(err.message||String(err))}<br>Showing demo data instead — verify <code>CONFIG.serviceUrl</code> points to a public FeatureServer layer (…/FeatureServer/0).</div>`;
+  setStatus("err","Live connection failed — see message above.");
+}
+
+/* ----------------------------- render ----------------------------- */
+function renderPlace(name){
+  const r=RECORDS[name];
+  if(!name||!r){ $("#reportBody").style.display="none"; $("#emptyState").style.display="block"; $("#report").classList.remove("show"); return; }
+  $("#emptyState").style.display="none"; $("#reportBody").style.display="block";
+
+  const yrs=r.years, last=yrs.length-1;
+  $("#rName").textContent=name;
+  $("#rMeta").innerHTML = (r.geoid?`GEOID ${esc(String(r.geoid))} &middot; `:"") +
+    `Montgomery County, PA &middot; ${MODE==="live"?"DVRPC 2050 v2.0 (live)":"sample figures"}`;
+
+  // cards
+  const dPop=r.pop[last]-r.pop[0], dEmp=r.emp[last]-r.emp[0];
+  const pPop=pct(r.pop[last],r.pop[0]), pEmp=pct(r.emp[last],r.emp[0]);
+  $("#cards").innerHTML = [
+    card("var(--pop)","Population 2050",fmt(r.pop[last]),`${signed(dPop)} since ${yrs[0]}`,dPop>=0),
+    card("var(--pop)","Population change",`${pPop>=0?"+":""}${pPop?.toFixed(1)}%`,`${yrs[0]}→${yrs[last]}`,pPop>=0),
+    card("var(--emp)","Employment 2050",fmt(r.emp[last]),`${signed(dEmp)} since ${yrs[0]}`,dEmp>=0),
+    card("var(--emp)","Employment change",`${pEmp>=0?"+":""}${pEmp?.toFixed(1)}%`,`${yrs[0]}→${yrs[last]}`,pEmp>=0)
+  ].join("");
+
+  drawChart(r);
+  drawTable(r);
+  $("#tableCap").textContent = MODE==="live"
+    ? "Adopted DVRPC 2050 v2.0 forecast, queried live." : "Illustrative sample figures — not DVRPC's adopted forecast.";
+  requestAnimationFrame(()=>$("#report").classList.add("show"));
+}
+function card(color,k,v,d,up){
+  return `<div class="card"><div class="accentbar" style="background:${color}"></div>
+    <div class="k">${k}</div><div class="v">${v}</div>
+    <div class="d ${up?"up":"down"}">${up?"▲":"▼"} ${d}</div></div>`;
+}
+function signed(n){ return (n>=0?"+":"−")+fmt(Math.abs(n)); }
+
+function drawTable(r){
+  const yrs=r.years, L=yrs.length-1;
+  let head=`<thead><tr><th>Year</th><th>Population</th><th>Employment</th></tr></thead>`;
+  let body="<tbody>"+yrs.map((y,i)=>`<tr><td>${y}</td><td>${fmt(r.pop[i])}</td><td>${fmt(r.emp[i])}</td></tr>`).join("")+"</tbody>";
+  let foot=`<tfoot><tr><td>Δ ${yrs[0]}–${yrs[L]}</td><td>${signed(r.pop[L]-r.pop[0])}</td><td>${signed(r.emp[L]-r.emp[0])}</td></tr></tfoot>`;
+  $("#dataTable").innerHTML=head+body+foot;
+}
+
+function drawChart(r){
+  const yrs=r.years, n=yrs.length;
+  const W=900,H=360, m={t:24,r:64,b:42,l:64};
+  const iw=W-m.l-m.r, ih=H-m.t-m.b;
+  // resolve brand colors to hex (CSS vars don't reliably resolve inside SVG attributes)
+  const css=getComputedStyle(document.body);
+  const COL=k=>css.getPropertyValue(k).trim();
+  const POP=COL('--pop')||'#03425c', EMP=COL('--emp')||'#fab223',
+        FROST=COL('--frost')||'#a9dcd6', GRID=COL('--line-soft')||'#f0e8d8', AXIS=COL('--ink-soft')||'#5a6b73';
+  const x=i=> m.l + (n===1?iw/2:iw*i/(n-1));
+  const popMax=Math.max(...r.pop)*1.08||1, empMax=Math.max(...r.emp)*1.08||1;
+  const yP=v=> m.t+ih-(v/popMax)*ih;
+  const yE=v=> m.t+ih-(v/empMax)*ih;
+  const line=(arr,yf)=>arr.map((v,i)=>`${i?"L":"M"}${x(i).toFixed(1)},${yf(v).toFixed(1)}`).join("");
+  const area=`${line(r.pop,yP)} L${x(n-1)},${m.t+ih} L${x(0)},${m.t+ih} Z`;
+
+  let grid="";
+  for(let g=0;g<=4;g++){ const yy=m.t+ih*g/4; grid+=`<line x1="${m.l}" y1="${yy}" x2="${m.l+iw}" y2="${yy}" stroke="${GRID}" stroke-width="1"/>`; }
+  let xlab=yrs.map((y,i)=>`<text x="${x(i)}" y="${H-16}" text-anchor="middle" font-size="12" fill="${AXIS}" font-family="Montserrat" font-weight="500">${y}</text>`).join("");
+  // y axis labels
+  let yl="";
+  for(let g=0;g<=4;g++){ const frac=1-g/4; const yy=m.t+ih*g/4+4;
+    yl+=`<text x="${m.l-10}" y="${yy}" text-anchor="end" font-size="10.5" fill="${POP}" font-family="Montserrat" font-weight="600">${fmt(popMax*frac)}</text>`;
+    yl+=`<text x="${m.l+iw+10}" y="${yy}" text-anchor="start" font-size="10.5" fill="${EMP}" font-family="Montserrat" font-weight="600">${fmt(empMax*frac)}</text>`;
+  }
+  const dots=(arr,yf,c)=>arr.map((v,i)=>`<circle cx="${x(i)}" cy="${yf(v)}" r="3.5" fill="${c}"/>`).join("");
+  const wm = MODE==="demo" ? `<div class="watermark">SAMPLE</div>` : "";
+
+  $("#chartWrap").innerHTML = `${wm}
+    <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      ${grid}${yl}${xlab}
+      <path d="${area}" fill="${FROST}" opacity="0.45"/>
+      <path d="${line(r.emp,yE)}" fill="none" stroke="${EMP}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="${line(r.pop,yP)}" fill="none" stroke="${POP}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      ${dots(r.emp,yE,EMP)}${dots(r.pop,yP,POP)}
+      ${yrs.map((y,i)=>`<rect x="${x(i)-iw/(2*(n-1))}" y="${m.t}" width="${iw/(n-1)}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`).join("")}
+    </svg>
+    <div class="tip" id="tip"></div>`;
+
+  const wrap=$("#chartWrap"), tip=$("#tip"), svg=wrap.querySelector("svg");
+  wrap.querySelectorAll(".hit").forEach(h=>{
+    h.addEventListener("mousemove",ev=>{
+      const i=+h.dataset.i, rect=svg.getBoundingClientRect(), scale=rect.width/W;
+      tip.style.opacity=1;
+      tip.style.left=(x(i)*scale)+"px";
+      tip.style.top=(yP(r.pop[i])*scale - 6)+"px";
+      tip.innerHTML=`<b>${yrs[i]}</b> · <span class="tpop">${fmt(r.pop[i])}</span> pop · <span class="temp">${fmt(r.emp[i])}</span> emp`;
+    });
+    h.addEventListener("mouseleave",()=>tip.style.opacity=0);
+  });
+}
+
+/* ----------------------------- export ----------------------------- */
+function downloadCSV(){
+  const name=$("#muni").value; const r=RECORDS[name]; if(!r) return;
+  let rows=[["Municipality","County","Year","Population","Employment"]];
+  r.years.forEach((y,i)=>rows.push([name,"Montgomery",y,r.pop[i],r.emp[i]]));
+  const csv=rows.map(row=>row.map(c=>/[",\n]/.test(String(c))?`"${String(c).replace(/"/g,'""')}"`:c).join(",")).join("\n");
+  const note = MODE==="demo" ? "_SAMPLE" : "";
+  const blob=new Blob([csv],{type:"text/csv"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`${name.replace(/\s+/g,"_")}_forecast${note}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ----------------------------- utils ----------------------------- */
+async function getJSON(url){ const res=await fetch(url,{mode:"cors"}); if(!res.ok) throw new Error(`HTTP ${res.status} fetching layer`); return res.json(); }
+function num(v){ const n=parseFloat(v); return isNaN(n)?0:n; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+</script>
+</body>
+</html>
